@@ -10,9 +10,14 @@ from google.genai import types
 
 from secret_key import API_KEY
 
-MODEL = "gemini-3.6-flash"
-FALLBACK_MODEL = "gemini-3.5-flash"
-LAST_FALLBACK_MODEL = "gemini-3.5-flash-lite"  # lighter model, usually less busy
+# Tried in this order. If one is busy (503) or slow, the next one is used.
+MODELS = [
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",      # lighter models, usually less busy
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
+]
 QUESTIONS_PER_ROUND = 10
 HIGHSCORE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "highscore.json")
 
@@ -48,7 +53,7 @@ font = load_font(26)
 font_small = load_font(22)
 
 # timeout is in milliseconds, so a stuck request doesn't hang the game forever
-client = genai.Client(api_key=API_KEY, http_options=types.HttpOptions(timeout=45000))
+client = genai.Client(api_key=API_KEY, http_options=types.HttpOptions(timeout=30000))
 
 
 # ---------- High score ----------
@@ -88,7 +93,7 @@ def ask_gemini(subject, result):
     }
     try:
         # Try the main model first; if it is busy (503), fall back to the next one
-        attempts = [MODEL, FALLBACK_MODEL, LAST_FALLBACK_MODEL, LAST_FALLBACK_MODEL]
+        attempts = MODELS * 2  # go over the whole list twice before giving up
         for i, model in enumerate(attempts):
             try:
                 response = client.models.generate_content(
